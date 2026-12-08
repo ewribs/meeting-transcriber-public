@@ -46,6 +46,32 @@ nonisolated struct AppPreferenceValues:
 }
 
 
+nonisolated struct MLXModelChoice:
+    Identifiable,
+    Decodable,
+    Sendable
+{
+    let name: String
+    let label: String
+    let installed: Bool
+    let tested: Bool
+    let inUse: Bool
+
+    var id: String { name }
+
+    enum CodingKeys:
+        String,
+        CodingKey
+    {
+        case name
+        case label
+        case installed
+        case tested
+        case inUse =
+            "in_use"
+    }
+}
+
 nonisolated struct BackendOption:
     Identifiable,
     Decodable,
@@ -192,6 +218,7 @@ nonisolated struct PreferencesResponse:
     let contextSizeOptions:
         [ContextSizeOption]
     let installedModels: [String]
+    let installedMlxModels: [MLXModelChoice]?
     let modelStatus: String
     let archiveStatus: String
     let modelDiscoveryError: String?
@@ -219,6 +246,8 @@ nonisolated struct PreferencesResponse:
             "context_size_options"
         case installedModels =
             "installed_models"
+        case installedMlxModels =
+            "installed_mlx_models"
         case modelStatus =
             "model_status"
         case archiveStatus =

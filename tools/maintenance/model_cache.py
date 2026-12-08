@@ -20,106 +20,29 @@ import argparse
 import os
 import shutil
 import sys
-import time
 from pathlib import Path
 
-REPO_PREFIXES = ("models--", "datasets--", "spaces--")
-MIN_AGE_SECONDS = 600
+_REPO_ROOT = str(Path(__file__).resolve().parents[2])
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
 
-
-def cache_dir() -> Path:
-    explicit = os.environ.get("HF_HUB_CACHE")
-    if explicit:
-        return Path(explicit).expanduser()
-    home = os.environ.get("HF_HOME")
-    if home:
-        return Path(home).expanduser() / "hub"
-    return Path.home() / ".cache" / "huggingface" / "hub"
-
-
-def format_size(num_bytes: int) -> str:
-    value = float(num_bytes)
-    for unit in ("B", "KB", "MB", "GB"):
-        if value < 1000 or unit == "GB":
-            return f"{value:.0f} {unit}" if unit == "B" else f"{value:.1f} {unit}"
-        value /= 1000
-    return f"{value:.1f} GB"
-
-
-def repo_name(directory_name: str) -> str:
-    for prefix in REPO_PREFIXES:
-        if directory_name.startswith(prefix):
-            return directory_name[len(prefix):].replace("--", "/")
-    return directory_name
-
-
-class Repo:
-    def __init__(self, path: Path):
-        self.path = path
-        self.kind = path.name.split("--", 1)[0]
-        self.name = repo_name(path.name)
-        self.files = _snapshot_files(path)
-        self.size = sum(_size(p) for p in self.files)
-
-
-def _size(path: str) -> int:
-    try:
-        return os.path.getsize(path)
-    except OSError:
-        return 0
-
-
-def _snapshot_files(repo_path: Path) -> set:
-    found = set()
-    snapshots = repo_path / "snapshots"
-    if not snapshots.is_dir():
-        return found
-    for root, _dirs, files in os.walk(snapshots):
-        for name in files:
-            found.add(os.path.realpath(os.path.join(root, name)))
-    return found
-
-
-def _blob_dirs(hub: Path, repos: list) -> list:
-    dirs = [hub / "blobs"]
-    dirs.extend(repo.path / "blobs" for repo in repos)
-    return [d for d in dirs if d.is_dir()]
-
-
-def scan(hub: Path, min_age: int = MIN_AGE_SECONDS):
-    """Return (repos, unused): the repos and the (path, size) of files no repo uses."""
-    repos = []
-    if hub.is_dir():
-        for path in sorted(hub.iterdir()):
-            if path.is_dir() and path.name.startswith(REPO_PREFIXES):
-                repos.append(Repo(path))
-    used = set()
-    for repo in repos:
-        used |= repo.files
-    unused = []
-    now = time.time()
-    for blobs in _blob_dirs(hub, repos):
-        for root, _dirs, files in os.walk(blobs):
-            for name in files:
-                full = os.path.join(root, name)
-                if name.startswith(".") or os.path.realpath(full) in used:
-                    continue
-                try:
-                    age = now - os.path.getmtime(full)
-                except OSError:
-                    continue
-                if age < min_age:
-                    continue
-                unused.append((full, _size(full)))
-    return repos, unused
+# The scanning code is shared with the app (see model_store.py).
+from model_store import (  # noqa: E402,F401
+    MIN_AGE_SECONDS,
+    _size,
+    REPO_PREFIXES,
+    Repo,
+    _blob_dirs,
+    cache_dir,
+    format_size,
+    repo_name,
+    scan,
+)
 
 
 def in_use_model():
     """The model name the app is set to use, or None if it cannot be read."""
     try:
-        root = str(Path(__file__).resolve().parents[2])
-        if root not in sys.path:
-            sys.path.insert(0, root)
         import config
         return str(config.MLX_MODEL)
     except Exception:

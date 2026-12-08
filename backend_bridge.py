@@ -2709,6 +2709,15 @@ def preferences_payload() -> dict[str, Any]:
         configured_model,
     )
 
+    # Downloaded MLX models for the dropdown. Never let a problem reading the
+    # model cache break the preferences screen.
+    try:
+        from model_store import mlx_model_choices
+
+        mlx_choices = mlx_model_choices(configured_mlx_model)
+    except Exception:
+        mlx_choices = []
+
     return {
         "schema_version": 16,
         "settings": {
@@ -2795,6 +2804,7 @@ def preferences_payload() -> dict[str, Any]:
             in CONTEXT_SIZE_OPTIONS
         ],
         "installed_models": model_choices,
+        "installed_mlx_models": mlx_choices,
         "model_status": model_status_text(
             configured_model,
             installed_models,
@@ -2902,6 +2912,7 @@ def save_preferences_payload(
     llm_context_size: int,
     m4a_retention_days: int,
     archived_m4a_retention_days: int,
+    mlx_model: str | None = None,
 ) -> dict[str, Any]:
     from pathlib import Path
 
@@ -2963,7 +2974,21 @@ def save_preferences_payload(
             "be negative."
         )
 
+    new_mlx_model = (mlx_model or "").strip()
+    if new_mlx_model and (
+        any(ch.isspace() for ch in new_mlx_model)
+        or len(new_mlx_model) > 200
+    ):
+        raise ValueError(
+            f"Invalid MLX model name: {new_mlx_model!r}"
+        )
+
     settings = load_app_settings()
+
+    if new_mlx_model:
+        # Only change it when a model was chosen; saving other preferences
+        # leaves the MLX model as it was.
+        settings["mlx_model"] = new_mlx_model
 
     settings.update(
         {
@@ -3572,6 +3597,11 @@ def build_parser() -> argparse.ArgumentParser:
         "archived_m4a_retention_days",
         type=int,
     )
+    save_preferences_parser.add_argument(
+        "--mlx-model",
+        default="",
+        help="MLX model to use (leave out to keep the current one)",
+    )
 
     return parser
 
@@ -3911,6 +3941,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.llm_context_size,
                 args.m4a_retention_days,
                 args.archived_m4a_retention_days,
+                mlx_model=args.mlx_model,
             )
 
         else:  # pragma: no cover

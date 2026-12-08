@@ -1572,6 +1572,10 @@ class BackendBridgeTests(unittest.TestCase):
             payload["resolved_llm_backend"]["resolved_name"],
             {"ollama", "mlx"},
         )
+        self.assertIsInstance(
+            payload["installed_mlx_models"],
+            list,
+        )
         self.assertEqual(
             payload["model_status"],
             "Installed",
@@ -1740,6 +1744,62 @@ class BackendBridgeTests(unittest.TestCase):
 
         self.assertEqual(saved["llm_context_size"], 0)
         self.assertEqual(saved["llm_context_mode"], "profile_default")
+
+    def _save_with_mlx_model(self, existing, mlx_model):
+        fake_settings = types.ModuleType("app_settings")
+        fake_ui = types.ModuleType("preferences_ui")
+        fake_performance = types.ModuleType("performance_profile")
+        saved = {}
+
+        fake_settings.load_app_settings = lambda: dict(existing)
+        fake_settings.save_app_settings = lambda settings: saved.update(settings)
+        fake_ui.validate_preferences = lambda output, archive, model: None
+        fake_performance.PERFORMANCE_PROFILE_NAMES = (
+            "Auto", "Conservative", "Balanced", "High Performance"
+        )
+
+        with patch.dict(
+            sys.modules,
+            {
+                "app_settings": fake_settings,
+                "preferences_ui": fake_ui,
+                "performance_profile": fake_performance,
+            },
+        ):
+            args = ("Auto", "auto", "/work", "/archive", "/recordings", "qwen3:8b", 0, 30, 365)
+            if mlx_model is None:
+                backend_bridge.save_preferences_payload(*args)
+            else:
+                backend_bridge.save_preferences_payload(*args, mlx_model=mlx_model)
+        return saved
+
+    def test_save_preferences_changes_the_mlx_model_when_one_is_chosen(self):
+        saved = self._save_with_mlx_model(
+            {"mlx_model": "old/Model"}, "  mlx-community/New-Model-4bit  "
+        )
+        self.assertEqual(saved["mlx_model"], "mlx-community/New-Model-4bit")
+
+    def test_save_preferences_keeps_the_mlx_model_when_none_is_given(self):
+        for value in (None, "", "   "):
+            saved = self._save_with_mlx_model({"mlx_model": "old/Model"}, value)
+            self.assertEqual(saved["mlx_model"], "old/Model")
+
+    def test_save_preferences_rejects_a_bad_mlx_model_name(self):
+        for bad in ("two words", "x" * 201):
+            with self.assertRaises(ValueError):
+                self._save_with_mlx_model({"mlx_model": "old/Model"}, bad)
+
+    def test_save_preferences_command_takes_an_optional_mlx_model(self):
+        parser = backend_bridge.build_parser()
+        base = [
+            "save-preferences", "Auto", "auto", "/work", "/archive",
+            "/recordings", "qwen3:8b", "0", "30", "365",
+        ]
+        self.assertEqual(parser.parse_args(base).mlx_model, "")
+        self.assertEqual(
+            parser.parse_args(base + ["--mlx-model", "org/Name"]).mlx_model,
+            "org/Name",
+        )
 
 
     def test_session_changes_requires_two_meetings(

@@ -54,6 +54,11 @@ struct PreferencesView: View {
     @State private var installedModels:
         [String] = []
 
+    @State private var installedMLXModels:
+        [MLXModelChoice] = []
+
+    @State private var mlxModel = ""
+
     @State private var modelStatus =
         "Checking…"
 
@@ -336,6 +341,28 @@ struct PreferencesView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                }
+
+                if !installedMLXModels.isEmpty {
+                    Picker(
+                        "MLX model",
+                        selection: $mlxModel
+                    ) {
+                        ForEach(installedMLXModels) { choice in
+                            Text(choice.label)
+                                .tag(choice.name)
+                        }
+                    }
+                    .frame(maxWidth: 560)
+
+                    Text(
+                        "Models downloaded to this Mac. Choose one and click Save; "
+                            + "it is used the next time a meeting is processed. "
+                            + "“Tested” models have been run on real meetings."
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
 
                 HStack {
@@ -690,6 +717,10 @@ struct PreferencesView: View {
                 response
                     .installedModels
 
+            installedMLXModels =
+                response
+                    .installedMlxModels ?? []
+
             modelStatus =
                 response
                     .modelStatus
@@ -732,6 +763,17 @@ struct PreferencesView: View {
                     response
                         .settings
                         .llmModel
+
+                // Select the matching downloaded model, so a difference in
+                // letter case in settings.json cannot leave the picker blank.
+                mlxModel =
+                    response
+                        .installedMlxModels?
+                        .first { $0.inUse }?
+                        .name
+                    ?? response
+                        .settings
+                        .mlxModel
 
                 llmContextSize =
                     response
@@ -844,7 +886,9 @@ struct PreferencesView: View {
                         m4aRetentionDays:
                             m4aRetentionDays,
                         archivedM4aRetentionDays:
-                            archivedM4aRetentionDays
+                            archivedM4aRetentionDays,
+                        mlxModel:
+                            mlxModel
                     )
 
             _ = try await backend.saveBackupSettings(

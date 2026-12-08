@@ -6,6 +6,11 @@ Use the `Unreleased` section for user-visible features, significant bug fixes, a
 
 ## Unreleased
 
+## v2.6.6 — 2026-12-08
+
+### Added
+- Preferences > Local AI has an **MLX model** dropdown listing the MLX language models already downloaded to this Mac, with their sizes. Models that have been run on real meetings are marked "tested". Choose one and click **Save**; it is used the next time a meeting is processed. Before, switching models meant editing `settings.json` by hand. **Refresh Models** picks up a model downloaded since the window opened.
+
 ## v2.6.5 — 2026-12-08
 
 ### Fixed

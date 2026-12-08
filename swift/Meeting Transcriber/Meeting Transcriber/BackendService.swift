@@ -702,29 +702,38 @@ nonisolated struct BackendService: Sendable {
         llmModel: String,
         llmContextSize: Int,
         m4aRetentionDays: Int,
-        archivedM4aRetentionDays: Int
+        archivedM4aRetentionDays: Int,
+        mlxModel: String = ""
     ) async throws
         -> SavePreferencesResponse
     {
+        var arguments = [
+            "save-preferences",
+            performanceProfile,
+            llmBackend,
+            outputDir,
+            archiveDir,
+            recordingsDir,
+            llmModel,
+            String(
+                llmContextSize
+            ),
+            String(
+                m4aRetentionDays
+            ),
+            String(
+                archivedM4aRetentionDays
+            ),
+        ]
+
+        // Only sent when a model is chosen, so saving other preferences
+        // never changes the MLX model by accident.
+        if !mlxModel.isEmpty {
+            arguments += ["--mlx-model", mlxModel]
+        }
+
         let data = try await runBridge(
-            arguments: [
-                "save-preferences",
-                performanceProfile,
-                llmBackend,
-                outputDir,
-                archiveDir,
-                recordingsDir,
-                llmModel,
-                String(
-                    llmContextSize
-                ),
-                String(
-                    m4aRetentionDays
-                ),
-                String(
-                    archivedM4aRetentionDays
-                ),
-            ]
+            arguments: arguments
         )
 
         do {

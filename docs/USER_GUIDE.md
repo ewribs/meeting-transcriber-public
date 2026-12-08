@@ -109,6 +109,8 @@ The model list is discovered from local Ollama. Use **Refresh Models** after ins
 
 Preferences offers **Auto (Recommended)**, **Ollama**, and **MLX**. Auto uses MLX with the configured 30B model on supported Apple Silicon Macs with at least 36 GB of unified memory when `mlx-lm` is available; otherwise it uses the configured Ollama model. The Preferences window shows the effective backend and model before you save. Manual Ollama and MLX selections override Auto.
 
+The **MLX model** dropdown lists the MLX models already downloaded to this Mac, with their sizes; models marked "tested" have been run on real meetings. Choose one and click **Save**, and it is used the next time a meeting is processed. A model that is not downloaded yet is not listed (the current one is always shown); download it first (for example with `hf download org/name`), then click **Refresh Models**. `tools/mt models` lists and removes downloaded models.
+
 The Ollama model remains configured as the portable fallback. MLX model weights are loaded only when MLX is actually used; the first use may need to obtain the configured model if it is not already present in the local Hugging Face cache.
 
 ### Performance profile
