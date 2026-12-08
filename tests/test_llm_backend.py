@@ -226,5 +226,70 @@ class LLMBackendTests(unittest.TestCase):
         self.assertEqual(calls, [8000])
 
 
+    def _structured_backend(self, replies):
+        calls = []
+
+        def fake_generate(*args, **kwargs):
+            calls.append(kwargs["prompt"])
+            return replies[min(len(calls), len(replies)) - 1]
+
+        class FakeTokenizer:
+            def apply_chat_template(self, messages, **kwargs):
+                return messages[0]["content"]
+
+            def encode(self, text):
+                return text.split()
+
+        backend = MLXBackend(model="model-b", max_tokens=8000)
+        backend._model = object()
+        backend._tokenizer = FakeTokenizer()
+        return backend, calls, types.SimpleNamespace(generate=fake_generate)
+
+    def test_mlx_retries_once_when_structured_reply_is_not_json(self):
+        backend, calls, fake_module = self._structured_backend(
+            ["9. decision\n10. decision", '{"value":"ok"}']
+        )
+        schema = {"type": "object", "properties": {"value": {"type": "string"}}}
+
+        with patch.dict(sys.modules, {"mlx_lm": fake_module}):
+            result = backend.generate("hello", response_format=schema)
+
+        self.assertEqual(json.loads(result), {"value": "ok"})
+        self.assertEqual(len(calls), 2)
+        self.assertNotIn("previous reply was not valid JSON", calls[0])
+        self.assertIn("previous reply was not valid JSON", calls[1])
+
+    def test_mlx_gives_up_after_one_retry_with_a_clear_error(self):
+        backend, calls, fake_module = self._structured_backend(
+            ["9. decision", "9. decision"]
+        )
+        schema = {"type": "object", "properties": {"value": {"type": "string"}}}
+
+        with patch.dict(sys.modules, {"mlx_lm": fake_module}):
+            with self.assertRaises(RuntimeError) as caught:
+                backend.generate("hello", response_format=schema)
+
+        self.assertIn("malformed structured JSON", str(caught.exception))
+        self.assertEqual(len(calls), 2)
+
+    def test_mlx_does_not_retry_when_the_first_structured_reply_is_valid(self):
+        backend, calls, fake_module = self._structured_backend(['{"value":"ok"}'])
+        schema = {"type": "object", "properties": {"value": {"type": "string"}}}
+
+        with patch.dict(sys.modules, {"mlx_lm": fake_module}):
+            backend.generate("hello", response_format=schema)
+
+        self.assertEqual(len(calls), 1)
+
+    def test_mlx_narrative_reply_is_never_retried(self):
+        backend, calls, fake_module = self._structured_backend(["1. not json"])
+
+        with patch.dict(sys.modules, {"mlx_lm": fake_module}):
+            result = backend.generate("hello")
+
+        self.assertEqual(result, "1. not json")
+        self.assertEqual(len(calls), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -333,20 +333,14 @@ class MLXBackend:
                 "MLX backend requested, but mlx-lm is not installed."
             ) from exc
 
-        user_prompt = prompt.rstrip()
+        base_prompt = prompt.rstrip()
+        schema_text = None
         if response_format is not None:
             schema_text = json.dumps(
                 response_format,
                 separators=(",", ":"),
                 ensure_ascii=False,
             )
-            user_prompt += (
-                "\n\nReturn ONLY valid JSON. Do not use Markdown fences or "
-                "commentary. The JSON must conform to this schema:\n"
-                + schema_text
-            )
-
-        formatted_prompt = self._chat_prompt(user_prompt)
 
         # Structured extraction is intentionally bounded more tightly than
         # narrative/session generation.  JSON facts should remain concise,
@@ -358,34 +352,59 @@ class MLXBackend:
             else self.max_tokens
         )
 
-        started = time.perf_counter()
-        try:
-            raw = generate(
-                model=self._model,
-                tokenizer=self._tokenizer,
-                prompt=formatted_prompt,
-                max_tokens=effective_max_tokens,
-                verbose=False,
-            )
-        except TypeError:
-            raw = generate(
-                self._model,
-                self._tokenizer,
-                prompt=formatted_prompt,
-                max_tokens=effective_max_tokens,
-                verbose=False,
-            )
-        finally:
-            self._last_elapsed_seconds = time.perf_counter() - started
+        # Some models now and then answer a structured request in plain text
+        # (for example a numbered list). Generation is deterministic, so asking
+        # again with the same prompt would repeat the mistake: a structured
+        # request gets one more try with a firmer reminder.
+        attempts = 2 if response_format is not None else 1
+        response_text = ""
+        for attempt in range(attempts):
+            user_prompt = base_prompt
+            if schema_text is not None:
+                user_prompt += (
+                    "\n\nReturn ONLY valid JSON. Do not use Markdown fences or "
+                    "commentary. The JSON must conform to this schema:\n"
+                    + schema_text
+                )
+                if attempt:
+                    user_prompt += (
+                        "\n\nYour previous reply was not valid JSON. Begin "
+                        "your reply directly with the JSON itself: no list, "
+                        "no numbering and no words before or after it."
+                    )
 
-        response_text = self._strip_thinking(str(raw))
-        output_tokens = self._token_count(response_text)
-        if output_tokens >= max(1, int(effective_max_tokens * 0.98)):
-            raise RuntimeError(
-                "MLX response appears truncated at the generation token ceiling."
-            )
+            formatted_prompt = self._chat_prompt(user_prompt)
 
-        if response_format is not None:
+            started = time.perf_counter()
+            try:
+                raw = generate(
+                    model=self._model,
+                    tokenizer=self._tokenizer,
+                    prompt=formatted_prompt,
+                    max_tokens=effective_max_tokens,
+                    verbose=False,
+                )
+            except TypeError:
+                raw = generate(
+                    self._model,
+                    self._tokenizer,
+                    prompt=formatted_prompt,
+                    max_tokens=effective_max_tokens,
+                    verbose=False,
+                )
+            finally:
+                self._last_elapsed_seconds = time.perf_counter() - started
+
+            response_text = self._strip_thinking(str(raw))
+            output_tokens = self._token_count(response_text)
+            if output_tokens >= max(1, int(effective_max_tokens * 0.98)):
+                raise RuntimeError(
+                    "MLX response appears truncated at the generation token ceiling."
+                )
+
+            if response_format is None:
+                break
+
             candidate = response_text.strip()
             if candidate.startswith("```"):
                 candidate = re.sub(
@@ -398,10 +417,13 @@ class MLXBackend:
             try:
                 parsed = json.loads(candidate)
             except json.JSONDecodeError as exc:
+                if attempt + 1 < attempts:
+                    continue
                 raise RuntimeError(
                     f"MLX returned malformed structured JSON: {exc}"
                 ) from exc
             response_text = json.dumps(parsed, ensure_ascii=False)
+            break
 
         if not response_text:
             raise RuntimeError("MLX returned an empty response.")

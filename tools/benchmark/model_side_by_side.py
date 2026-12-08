@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2] / "private_benchmarks" / "model_bench"
 MODELS = [("baseline", "Current (Qwen3 30B 6-bit)"), ("qwen38", "Qwen3.8 27B 4-bit"),
-          ("mistral", "Mistral Small 3.2 24B")]
+          ("qwen36", "Qwen3.6 35B-A3B 4-bit"), ("qwen36q5", "Qwen3.6 35B-A3B 5.4-bit")]
 KINDS = [("commitments", "Action items"), ("decisions", "Decisions"),
          ("open_questions", "Open questions"), ("risks", "Risks"),
          ("other_next_steps", "Other next steps (unconfirmed)"),

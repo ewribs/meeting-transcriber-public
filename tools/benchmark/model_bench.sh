@@ -7,7 +7,7 @@ PY="${PYTHON:-.venv/bin/python}"
 [ -x "$PY" ] || PY="$HOME/Projects/meeting-transcriber/.venv/bin/python"
 OUT="$PWD/private_benchmarks/model_bench"
 PREFIXES="2026-10-26_1002 2026-10-26_0958 2026-10-23_1207 2026-10-23_1202 2026-10-23_0956"
-MODELS="baseline=Qwen/Qwen3-30B-A3B-MLX-6bit qwen38=mlx-community/Qwen3.8-27B-4bit mistral=mlx-community/Mistral-Small-3.2-24B-Instruct-2506-4bit"
+MODELS="baseline=Qwen/Qwen3-30B-A3B-MLX-6bit qwen38=mlx-community/Qwen3.8-27B-4bit qwen36=mlx-community/Qwen3.6-35B-A3B-OptiQ-4bit qwen36q5=spicyneuron/Qwen3.6-35B-A3B-MLX-5.4bit"
 NAMES=$("$PY" - $PREFIXES <<'PYEOF'
 import sys, config
 from catch_up import all_runs

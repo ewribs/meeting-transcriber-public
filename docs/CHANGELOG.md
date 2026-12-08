@@ -6,6 +6,19 @@ Use the `Unreleased` section for user-visible features, significant bug fixes, a
 
 ## Unreleased
 
+## v2.6.5 — 2026-12-08
+
+### Fixed
+- When a model answers a request for structured data in plain text instead of JSON (a numbered list, for example), the MLX backend now asks once more with a firmer reminder instead of giving up. Before, one such reply made the whole rebuild of a meeting fail with "MLX returned malformed structured JSON". A reply that still is not JSON fails with the same message as before.
+
+### Developer tools
+- The model benchmark (`tools/benchmark/model_bench.sh`) and its side-by-side page now include Qwen3.6-35B-A3B (4-bit and 5.4-bit). On the test meetings the 4-bit version ran about as fast as the default (about 26 against 23 minutes for five meetings), while a dense 27B model took about four times as long.
+- New `tools/mt models` lists the downloaded language models with their sizes, removes one (`rm`), and clears leftover files that no model uses (`clean`). It never removes the model the app uses without `--force`, and asks before deleting anything.
+- `tools/mt test` now runs with named transcripts forced off, like the release script, so the results do not depend on your settings.
+
+### Docs
+- INSTALL.md explains how to use a different MLX model.
+
 ## v2.6.4 — 2026-11-03
 
 ### Fixed

@@ -148,6 +148,12 @@ On Apple Silicon, the Python dependency install also includes `mlx-lm`. Meeting 
 
 The configured MLX model is `Qwen/Qwen3-30B-A3B-MLX-6bit`. Model weights are loaded lazily. If the model is not already cached locally, the first MLX use may download it from Hugging Face and can require substantial disk space and network transfer. Ollama remains installed/configured as the fallback path.
 
+### Using a different MLX model
+
+The MLX model is the `mlx_model` value in the settings file (`~/Library/Application Support/Meeting Transcriber/settings.json`). Setting the `MT_MLX_MODEL` environment variable overrides it for a single command. Quit the app before editing the settings file, and keep a copy of the old value so you can switch back.
+
+`mlx-community/Qwen3.6-35B-A3B-OptiQ-4bit` (about 20 GB) has been tested on a small set of meetings and runs at about the speed of the default model. Judge any model on your own meetings with the benchmark tools (see `docs/DEVELOPMENT.md`) before relying on it.
+
 ## Ollama
 
 Ollama must respond locally at:

@@ -119,6 +119,18 @@ tools/refactor/signals_repeat_scan.py    # repeated decisions, risks and open qu
 tools/refactor/window_probe.py           # is a missed item found from a short passage?
 ```
 
+### Downloaded models
+
+Models are large files kept in the Hugging Face cache (`~/.cache/huggingface/hub`). Deleting a model's folder by hand leaves its big files behind, so use the tool instead:
+
+```text
+tools/mt models                  # list models, sizes, and any unused leftover files
+tools/mt models rm org/model     # remove one model (asks first; --yes skips the question)
+tools/mt models clean            # remove leftover files that no model uses
+```
+
+The model the app is set to use is never removed unless you add `--force`. Files changed in the last ten minutes are left alone, so a download in progress is safe.
+
 Run the release and test commands with `MT_NAMED_TRANSCRIPT=0` so the results do not depend on your personal settings.
 
 ## Adding tests
